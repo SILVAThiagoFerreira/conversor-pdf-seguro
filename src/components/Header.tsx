@@ -1,8 +1,10 @@
 export default function Header() {
+  const logoSrc = `${import.meta.env.BASE_URL}Enaex%20Brasil.png`;
+
   return (
     <header className="site-header">
       <div className="brand">
-        <img src="/Enaex Brasil.png" alt="Enaex Brasil" className="brand-logo" />
+        <img src={logoSrc} alt="Enaex Brasil" className="brand-logo" />
         <div>
           <strong>Conversor PDF Seguro</strong>
           <span>Ambiente corporativo local, sem envio de arquivos</span>
