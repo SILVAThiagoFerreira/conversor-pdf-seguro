@@ -17,6 +17,7 @@ import { inferInputKind, OUTPUT_FORMATS, type OutputFormat } from './utils/fileT
 import { revokeAllObjectUrls } from './utils/blobCleanup';
 
 type ToastState = { kind: 'success' | 'error' | 'info'; message: string } | null;
+type DownloadItem = { blob: Blob; filename: string } | null;
 
 export default function App() {
   const [files, setFiles] = useState<File[]>([]);
@@ -27,6 +28,7 @@ export default function App() {
   const [toast, setToast] = useState<ToastState>(null);
   const [resultNotice, setResultNotice] = useState<string>('');
   const [experimentalNotice, setExperimentalNotice] = useState<string>('');
+  const [lastResult, setLastResult] = useState<DownloadItem>(null);
   const workerRef = useRef<Worker | null>(null);
 
   useEffect(() => {
@@ -60,12 +62,13 @@ export default function App() {
     setProgress(12);
     setExperimentalNotice('');
     setResultNotice('');
+    setLastResult(null);
     try {
       const result = await convertFiles(files, outputFormat);
       setProgress(76);
       if (result.experimental) setExperimentalNotice('Conversão experimental: a formatação pode variar.');
       if (result.extraNotice) setResultNotice(result.extraNotice);
-      await downloadConversionResult(result);
+      setLastResult(result.downloads[0] ?? null);
       setProgress(100);
       setStatus(result.message);
       setToast({ kind: 'success', message: result.message });
@@ -85,8 +88,18 @@ export default function App() {
     setStatus('Sessão limpa. Nenhum arquivo permanece em memória.');
     setResultNotice('');
     setExperimentalNotice('');
+    setLastResult(null);
     revokeAllObjectUrls();
     setToast({ kind: 'info', message: 'Arquivos descartados da sessão.' });
+  };
+
+  const handleDownload = async () => {
+    if (!lastResult) {
+      setToast({ kind: 'info', message: 'Converta um arquivo primeiro para liberar o download.' });
+      return;
+    }
+    await downloadConversionResult({ downloads: [lastResult], message: 'Download concluído.' });
+    setToast({ kind: 'success', message: 'Arquivo baixado.' });
   };
 
   const handleWorkerInspect = async (file: File) => {
@@ -108,11 +121,11 @@ export default function App() {
     <div className="app-shell">
       <Header />
       <main>
-        <section className="hero" id="home">
+        <section className="hero">
           <div className="hero-copy">
-            <p className="eyebrow">Conversão segura para documentos internos</p>
+            <p className="eyebrow">Processamento 100% local</p>
             <h1>Conversor PDF Seguro</h1>
-            <p className="lead">Converta PDFs e arquivos localmente, sem enviar seus dados para servidores.</p>
+            <p className="lead">Converta PDFs e arquivos localmente, com uma interface corporativa, clara e preparada para uso interno.</p>
             <p className="security-line">{getSecurityMessage()}</p>
             <div className="hero-actions">
               <a className="btn btn-primary" href="#converter">Selecionar arquivos</a>
@@ -120,10 +133,15 @@ export default function App() {
             </div>
           </div>
           <div className="hero-cards">
-            {['PDF para PNG', 'Imagens para PDF', 'Mesclar PDFs', 'TXT para PDF'].map((item) => (
+            {[
+              ['PDF para PNG', 'Exportação de páginas em imagem com processamento local.'],
+              ['Imagens para PDF', 'Combine imagens em um PDF limpo e compartilhável.'],
+              ['Mesclar PDFs', 'Junte documentos em uma única saída organizada.'],
+              ['TXT para PDF', 'Transforme texto em PDF formatado no navegador.']
+            ].map(([item, description]) => (
               <div className="mini-card" key={item}>
                 <strong>{item}</strong>
-                <span>Processamento 100% local</span>
+                <span>{description}</span>
               </div>
             ))}
           </div>
@@ -131,34 +149,59 @@ export default function App() {
 
         <section className="panel-grid" id="converter">
           <div className="panel">
-            <h2>Área de Conversão</h2>
-            <p className="muted">1. Escolher arquivo  2. Escolher formato ou ferramenta  3. Converter e baixar</p>
+            <div className="section-heading">
+              <div>
+                <p className="section-kicker">Fluxo em 3 passos</p>
+                <h2>Área de Conversão</h2>
+              </div>
+              <p className="muted">Escolha os arquivos, defina a saída e processe tudo no navegador, sem upload.</p>
+            </div>
             <FileDropzone onFilesSelected={onFilesSelected} />
-            <div className="panel-row">
+            <div className="control-grid">
               <FormatSelector value={outputFormat} options={OUTPUT_FORMATS} onChange={setOutputFormat} />
-              <button className="btn btn-danger" type="button" onClick={clearSession}>Limpar arquivos da sessão</button>
+              <button className="btn btn-danger" type="button" onClick={clearSession}>Limpar sessão</button>
+            </div>
+            <div className="info-strip">
+              <span>Arquivos carregados: {files.length}</span>
+              <span>PDFs na sessão: {pdfFiles.length}</span>
             </div>
             <FileList files={files} />
             <ProgressBar progress={progress} label={status} />
             {largeFileWarning && <p className="warning">Arquivo grande detectado. O navegador pode usar mais memória durante a conversão.</p>}
             {experimentalNotice && <p className="warning">{experimentalNotice}</p>}
             {resultNotice && <p className="warning">{resultNotice}</p>}
-            <ConversionPanel busy={busy} onConvert={handleConvert} onDownload={handleConvert} onClear={clearSession} />
+            <ConversionPanel busy={busy} onConvert={handleConvert} onDownload={handleDownload} onClear={clearSession} canDownload={Boolean(lastResult)} />
           </div>
 
           <div className="panel">
-            <h2>Ferramentas PDF</h2>
+            <div className="section-heading">
+              <div>
+                <p className="section-kicker">Ferramentas do arquivo</p>
+                <h2>Ferramentas PDF</h2>
+              </div>
+              <p className="muted">Use apenas com PDFs já carregados na sessão local.</p>
+            </div>
             <PdfToolsPanel files={pdfFiles} onStatus={setStatus} onToast={setToast} />
           </div>
         </section>
 
         <section className="panel-grid" id="seguranca">
           <div className="panel">
-            <h2>Segurança</h2>
+            <div className="section-heading">
+              <div>
+                <p className="section-kicker">Privacidade</p>
+                <h2>Segurança</h2>
+              </div>
+            </div>
             <SecurityNotice />
           </div>
           <div className="panel">
-            <h2>Capacidades</h2>
+            <div className="section-heading">
+              <div>
+                <p className="section-kicker">Recursos</p>
+                <h2>Capacidades</h2>
+              </div>
+            </div>
             <ul className="capabilities">
               <li>PDF para PNG, JPG, TXT, ZIP e PDFs divididos</li>
               <li>Imagens, TXT, CSV, JSON, Markdown e HTML para PDF</li>
@@ -166,7 +209,7 @@ export default function App() {
               <li>Mesclar, dividir, extrair, remover, rotacionar e reordenar páginas</li>
             </ul>
             <p className="muted">Limitações honestas: PDFs escaneados podem não gerar texto sem OCR; DOCX/XLSX podem variar de formatação; arquivos grandes podem consumir mais memória.</p>
-            <p className="muted">Sem servidores, sem banco de dados, sem rastreamento.</p>
+            <p className="muted">Sem servidores, sem banco de dados, sem cookies e sem rastreamento.</p>
           </div>
         </section>
       </main>

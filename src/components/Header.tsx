@@ -5,7 +5,7 @@ export default function Header() {
         <img src="/Enaex Brasil.png" alt="Enaex Brasil" className="brand-logo" />
         <div>
           <strong>Conversor PDF Seguro</strong>
-          <span>Ferramenta interna local</span>
+          <span>Ambiente corporativo local, sem envio de arquivos</span>
         </div>
       </div>
       <nav className="header-nav" aria-label="Seções do site">

@@ -3,19 +3,20 @@ type Props = {
   onConvert: () => void;
   onDownload: () => void;
   onClear: () => void;
+  canDownload: boolean;
 };
 
-export default function ConversionPanel({ busy, onConvert, onDownload, onClear }: Props) {
+export default function ConversionPanel({ busy, onConvert, onDownload, onClear, canDownload }: Props) {
   return (
-    <div className="action-row">
+    <div className="action-row action-row-primary">
       <button className="btn btn-primary" type="button" onClick={onConvert} disabled={busy}>
-        {busy ? 'Processando...' : 'Converter'}
+        {busy ? 'Processando...' : 'Converter localmente'}
       </button>
-      <button className="btn btn-secondary" type="button" onClick={onDownload} disabled={busy}>
+      <button className="btn btn-secondary" type="button" onClick={onDownload} disabled={busy || !canDownload}>
         Baixar
       </button>
       <button className="btn btn-danger" type="button" onClick={onClear}>
-        Limpar sessão
+        Limpar arquivos da sessão
       </button>
     </div>
   );
