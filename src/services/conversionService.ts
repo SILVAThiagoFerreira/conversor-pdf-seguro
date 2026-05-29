@@ -26,6 +26,12 @@ export type ConversionResult = {
 async function pdfToImageDownloads(file: File, format: 'png' | 'jpg'): Promise<ConversionResult> {
   if (format === 'png') {
     const zipBlob = await pdfToPngZip(file);
+    if (zipBlob.type.startsWith('image/')) {
+      return {
+        downloads: [{ blob: zipBlob, filename: `${file.name.replace(/\.pdf$/i, '')}-pagina-1.png` }],
+        message: 'PDF com uma página convertido para PNG.'
+      };
+    }
     return {
       downloads: [{ blob: zipBlob, filename: `${file.name.replace(/\.pdf$/i, '')}-paginas-png.zip` }],
       message: 'PDF convertido para imagens PNG em ZIP.'
@@ -112,6 +118,9 @@ export async function convertFiles(files: File[], outputFormat: OutputFormat): P
   }
   if (kind === 'pdf' && outputFormat === 'zip') {
     const blob = await pdfToZipOfImages(files[0]);
+    if (blob.type.startsWith('image/')) {
+      return { downloads: [{ blob, filename: `${files[0].name.replace(/\.pdf$/i, '')}-pagina-1.png` }], message: 'PDF com uma página convertido para PNG.' };
+    }
     return { downloads: [{ blob, filename: `${files[0].name.replace(/\.pdf$/i, '')}-imagens.zip` }], message: 'Imagens das páginas empacotadas em ZIP.' };
   }
   if (kind === 'image' && outputFormat === 'pdf') {

@@ -193,6 +193,9 @@ export async function textLikeToPdf(file: File, kind: 'txt' | 'csv' | 'json' | '
 
 export async function pdfToZipOfImages(file: File): Promise<Blob> {
   const images = await pdfToPageImages(file);
+  if (images.length === 1) {
+    return images[0];
+  }
   const zip = new JSZip();
   for (let index = 0; index < images.length; index += 1) {
     zip.file(`page-${index + 1}.png`, images[index]);

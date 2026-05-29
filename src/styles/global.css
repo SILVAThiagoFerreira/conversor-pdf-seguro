@@ -27,7 +27,7 @@ button, input, select { font: inherit; }
 main { padding: 24px; max-width: 1240px; margin: 0 auto; }
 .hero, .panel-grid { display: grid; gap: 22px; }
 .hero {
-  grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.9fr);
+  grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
   align-items: stretch;
   padding: 28px 0 8px;
 }
@@ -94,6 +94,78 @@ main { padding: 24px; max-width: 1240px; margin: 0 auto; }
   border: 1px solid var(--color-border);
   color: var(--color-muted);
 }
+.conversion-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 18px;
+  align-items: start;
+}
+.conversion-main {
+  display: grid;
+  gap: 14px;
+}
+.preview-card {
+  position: sticky;
+  top: 90px;
+  border: 1px solid var(--color-border);
+  border-radius: 24px;
+  background: linear-gradient(180deg, #fff 0%, #fbfcfd 100%);
+  box-shadow: var(--shadow);
+  padding: 18px;
+  display: grid;
+  gap: 14px;
+  min-height: 520px;
+}
+.preview-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: end;
+}
+.preview-title {
+  color: var(--color-muted);
+  font-size: 0.9rem;
+  text-align: right;
+}
+.preview-empty {
+  display: grid;
+  gap: 8px;
+  padding: 22px;
+  border: 1px dashed var(--color-border);
+  border-radius: 18px;
+  color: var(--color-muted);
+  min-height: 420px;
+  place-content: center;
+  text-align: center;
+}
+.preview-frame {
+  width: 100%;
+  flex: 1;
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  min-height: 420px;
+  background: white;
+}
+.preview-image {
+  width: 100%;
+  max-height: 520px;
+  object-fit: contain;
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  background: white;
+}
+.preview-text {
+  margin: 0;
+  white-space: pre-wrap;
+  background: white;
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  padding: 16px;
+  color: var(--color-text);
+  min-height: 420px;
+  overflow: auto;
+  line-height: 1.55;
+}
 .capabilities { padding-left: 18px; }
 .capabilities li { margin-bottom: 10px; line-height: 1.5; }
 .site-footer {
@@ -121,4 +193,6 @@ main { padding: 24px; max-width: 1240px; margin: 0 auto; }
   .site-header { position: static; }
   .hero-cards { grid-template-columns: 1fr; }
   .section-heading, .control-grid, .info-strip { flex-direction: column; align-items: stretch; }
+  .conversion-layout { grid-template-columns: 1fr; }
+  .preview-card { position: static; min-height: auto; }
 }

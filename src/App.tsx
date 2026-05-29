@@ -10,14 +10,16 @@ import PdfToolsPanel from './components/PdfToolsPanel';
 import ProgressBar from './components/ProgressBar';
 import FormatSelector from './components/FormatSelector';
 import Toast from './components/Toast';
+import PreviewPane from './components/PreviewPane';
 import { validateFiles } from './services/fileValidationService';
 import { convertFiles, downloadConversionResult, describeFile } from './services/conversionService';
 import { getSecurityMessage, isLargeFile } from './services/securityService';
 import { inferInputKind, OUTPUT_FORMATS, type OutputFormat } from './utils/fileTypes';
-import { revokeAllObjectUrls } from './utils/blobCleanup';
+import { createObjectUrl, revokeAllObjectUrls, revokeObjectUrl } from './utils/blobCleanup';
 
 type ToastState = { kind: 'success' | 'error' | 'info'; message: string } | null;
 type DownloadItem = { blob: Blob; filename: string } | null;
+type PreviewState = { kind: 'none' | 'pdf' | 'image' | 'text'; title: string; src?: string; text?: string };
 
 export default function App() {
   const [files, setFiles] = useState<File[]>([]);
@@ -29,7 +31,9 @@ export default function App() {
   const [resultNotice, setResultNotice] = useState<string>('');
   const [experimentalNotice, setExperimentalNotice] = useState<string>('');
   const [lastResult, setLastResult] = useState<DownloadItem>(null);
+  const [preview, setPreview] = useState<PreviewState>({ kind: 'none', title: 'Nenhuma pré-visualização carregada' });
   const workerRef = useRef<Worker | null>(null);
+  const previewUrlRef = useRef<string | null>(null);
 
   useEffect(() => {
     workerRef.current = new Worker(new URL('./workers/pdfWorker.ts', import.meta.url), { type: 'module' });
@@ -41,6 +45,49 @@ export default function App() {
 
   const pdfFiles = useMemo(() => files.filter((file) => inferInputKind(file) === 'pdf'), [files]);
   const largeFileWarning = useMemo(() => files.some(isLargeFile), [files]);
+
+  useEffect(() => {
+    const selected = files[0];
+    if (!selected) {
+      revokeObjectUrl(previewUrlRef.current);
+      previewUrlRef.current = null;
+      setPreview({ kind: 'none', title: 'Nenhuma pré-visualização carregada' });
+      return;
+    }
+
+    const kind = inferInputKind(selected);
+    const url = createObjectUrl(selected);
+    revokeObjectUrl(previewUrlRef.current);
+    previewUrlRef.current = url;
+
+    if (kind === 'pdf') {
+      setPreview({ kind: 'pdf', title: selected.name, src: url });
+      return;
+    }
+    if (kind === 'image') {
+      setPreview({ kind: 'image', title: selected.name, src: url });
+      return;
+    }
+    selected.text().then((text) => {
+      setPreview({ kind: 'text', title: selected.name, text: text.slice(0, 4000) });
+    });
+  }, [files]);
+
+  useEffect(() => {
+    if (!lastResult) return;
+    const url = createObjectUrl(lastResult.blob);
+    setPreview((current) => {
+      const title = `Resultado: ${lastResult.filename}`;
+      if (lastResult.blob.type.startsWith('application/pdf')) {
+        return { kind: 'pdf', title, src: url };
+      }
+      if (lastResult.blob.type.startsWith('image/')) {
+        return { kind: 'image', title, src: url };
+      }
+      return { kind: 'text', title, text: '' };
+    });
+    return () => revokeObjectUrl(url);
+  }, [lastResult]);
 
   const onFilesSelected = (incoming: File[]) => {
     const validation = validateFiles(incoming);
@@ -89,6 +136,7 @@ export default function App() {
     setResultNotice('');
     setExperimentalNotice('');
     setLastResult(null);
+    setPreview({ kind: 'none', title: 'Nenhuma pré-visualização carregada' });
     revokeAllObjectUrls();
     setToast({ kind: 'info', message: 'Arquivos descartados da sessão.' });
   };
@@ -129,7 +177,6 @@ export default function App() {
             <p className="security-line">{getSecurityMessage()}</p>
             <div className="hero-actions">
               <a className="btn btn-primary" href="#converter">Selecionar arquivos</a>
-              <a className="btn btn-secondary" href="#seguranca">Ver segurança</a>
             </div>
           </div>
           <div className="hero-cards">
@@ -165,12 +212,17 @@ export default function App() {
               <span>Arquivos carregados: {files.length}</span>
               <span>PDFs na sessão: {pdfFiles.length}</span>
             </div>
-            <FileList files={files} />
-            <ProgressBar progress={progress} label={status} />
-            {largeFileWarning && <p className="warning">Arquivo grande detectado. O navegador pode usar mais memória durante a conversão.</p>}
-            {experimentalNotice && <p className="warning">{experimentalNotice}</p>}
-            {resultNotice && <p className="warning">{resultNotice}</p>}
-            <ConversionPanel busy={busy} onConvert={handleConvert} onDownload={handleDownload} onClear={clearSession} canDownload={Boolean(lastResult)} />
+            <div className="conversion-layout">
+              <div className="conversion-main">
+                <FileList files={files} />
+                <ProgressBar progress={progress} label={status} />
+                {largeFileWarning && <p className="warning">Arquivo grande detectado. O navegador pode usar mais memória durante a conversão.</p>}
+                {experimentalNotice && <p className="warning">{experimentalNotice}</p>}
+                {resultNotice && <p className="warning">{resultNotice}</p>}
+                <ConversionPanel busy={busy} onConvert={handleConvert} onDownload={handleDownload} onClear={clearSession} canDownload={Boolean(lastResult)} />
+              </div>
+              <PreviewPane source={preview} />
+            </div>
           </div>
 
           <div className="panel">
@@ -203,7 +255,7 @@ export default function App() {
               </div>
             </div>
             <ul className="capabilities">
-              <li>PDF para PNG, JPG, TXT, ZIP e PDFs divididos</li>
+              <li>PDF para PNG, JPG, TXT e ZIP de imagens</li>
               <li>Imagens, TXT, CSV, JSON, Markdown e HTML para PDF</li>
               <li>DOCX e XLSX para PDF em modo experimental</li>
               <li>Mesclar, dividir, extrair, remover, rotacionar e reordenar páginas</li>
