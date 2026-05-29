@@ -1,0 +1,145 @@
+import { useState } from 'react';
+
+import { downloadBlob } from '../utils/download';
+import { extractPages, mergePdfs, removePages, reorderPages, rotatePages, splitPdfByPageRanges, type PageTransform } from '../services/pdfService';
+
+type Props = {
+  files: File[];
+  onStatus: (value: string) => void;
+  onToast: (value: { kind: 'success' | 'error' | 'info'; message: string } | null) => void;
+};
+
+export default function PdfToolsPanel({ files, onStatus, onToast }: Props) {
+  const [range, setRange] = useState('1-2');
+  const [pages, setPages] = useState('2');
+  const [order, setOrder] = useState('1,2,3');
+  const [rotate, setRotate] = useState('90');
+
+  const pdfs = files.filter((file) => file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf'));
+
+  const run = async (action: () => Promise<void>) => {
+    try {
+      await action();
+      onToast({ kind: 'success', message: 'Operação PDF concluída localmente.' });
+    } catch {
+      onToast({ kind: 'error', message: 'Não foi possível concluir a operação PDF.' });
+    }
+  };
+
+  return (
+    <div className="tools-stack">
+      <button
+        className="tool-button"
+        type="button"
+        disabled={pdfs.length < 2}
+        onClick={() =>
+          run(async () => {
+            const blob = await mergePdfs(pdfs);
+            await downloadBlob(blob, 'pdf-mesclado.pdf');
+            onStatus('PDFs mesclados.');
+          })
+        }
+      >
+        Mesclar PDFs
+      </button>
+
+      <label className="field">
+        <span>Dividir por intervalo</span>
+        <input value={range} onChange={(event) => setRange(event.target.value)} placeholder="Ex.: 1-2,4-5" />
+      </label>
+      <button
+        className="tool-button"
+        type="button"
+        disabled={pdfs.length === 0}
+        onClick={() =>
+          run(async () => {
+            const outputs = await splitPdfByPageRanges(pdfs[0], range);
+            for (let index = 0; index < outputs.length; index += 1) {
+              await downloadBlob(outputs[index], `divisao-${index + 1}.pdf`);
+            }
+            onStatus('PDF dividido por intervalo.');
+          })
+        }
+      >
+        Dividir PDF
+      </button>
+
+      <label className="field">
+        <span>Páginas específicas</span>
+        <input value={pages} onChange={(event) => setPages(event.target.value)} placeholder="Ex.: 1,3,5" />
+      </label>
+      <button
+        className="tool-button"
+        type="button"
+        disabled={pdfs.length === 0}
+        onClick={() =>
+          run(async () => {
+            const parsed = pages.split(',').map((value) => Number(value.trim())).filter(Boolean);
+            const blob = await extractPages(pdfs[0], parsed);
+            await downloadBlob(blob, 'paginas-extraidas.pdf');
+            onStatus('Páginas extraídas.');
+          })
+        }
+      >
+        Extrair páginas
+      </button>
+      <button
+        className="tool-button"
+        type="button"
+        disabled={pdfs.length === 0}
+        onClick={() =>
+          run(async () => {
+            const parsed = pages.split(',').map((value) => Number(value.trim())).filter(Boolean);
+            const blob = await removePages(pdfs[0], parsed);
+            await downloadBlob(blob, 'paginas-removidas.pdf');
+            onStatus('Páginas removidas.');
+          })
+        }
+      >
+        Remover páginas
+      </button>
+
+      <label className="field">
+        <span>Rotação por página</span>
+        <input value={rotate} onChange={(event) => setRotate(event.target.value)} placeholder="90" />
+      </label>
+      <button
+        className="tool-button"
+        type="button"
+        disabled={pdfs.length === 0}
+        onClick={() =>
+          run(async () => {
+            const transforms: PageTransform[] = pdfs[0]
+              ? [{ index: 1, rotate: Number(rotate) as 0 | 90 | 180 | 270 }]
+              : [];
+            const blob = await rotatePages(pdfs[0], transforms);
+            await downloadBlob(blob, 'pdf-rotacionado.pdf');
+            onStatus('PDF rotacionado.');
+          })
+        }
+      >
+        Rotacionar página 1
+      </button>
+
+      <label className="field">
+        <span>Reordenação</span>
+        <input value={order} onChange={(event) => setOrder(event.target.value)} placeholder="Ex.: 3,1,2" />
+      </label>
+      <button
+        className="tool-button"
+        type="button"
+        disabled={pdfs.length === 0}
+        onClick={() =>
+          run(async () => {
+            const parsed = order.split(',').map((value) => Number(value.trim())).filter(Boolean);
+            const blob = await reorderPages(pdfs[0], parsed);
+            await downloadBlob(blob, 'pdf-reordenado.pdf');
+            onStatus('PDF reordenado.');
+          })
+        }
+      >
+        Reordenar páginas
+      </button>
+    </div>
+  );
+}

@@ -1,0 +1,11 @@
+:root {
+  --color-red: #b10f1d;
+  --color-red-dark: #850914;
+  --color-bg: #f4f6f8;
+  --color-surface: #ffffff;
+  --color-text: #1f2933;
+  --color-muted: #5f6b76;
+  --color-border: #d8dde3;
+  --shadow: 0 10px 24px rgba(16, 24, 40, 0.08);
+  --radius: 18px;
+}
